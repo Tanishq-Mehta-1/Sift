@@ -39,6 +39,17 @@
       <p>Describe what you want more of, what you want less of, and why. Sift reads this before the next digest.</p>
       <textarea id="taste-text" maxlength="4000" rows="13" aria-label="Your taste profile"></textarea>
       <div class="taste-actions"><span id="taste-count">0 / 4000</span><button id="save-taste" class="primary" type="button">Save taste</button></div>
+      <section class="source-settings" aria-labelledby="source-heading">
+        <h3 id="source-heading">RSS and Atom feeds</h3>
+        <p>Add a direct feed URL. Sift checks that it returns an RSS or Atom feed before saving.</p>
+        <form id="source-form" class="source-form">
+          <label class="sr-only" for="source-url">Feed URL</label>
+          <input id="source-url" type="url" placeholder="https://example.com/feed.xml" required>
+          <button class="primary" type="submit">Add feed</button>
+        </form>
+        <p id="sources-message" class="source-message" role="status"></p>
+        <ul id="sources-list" class="source-list"></ul>
+      </section>
       <details class="prompt-settings">
         <summary>Decision prompt</summary>
         <p>Change how Sift judges articles. The next new digest will use these instructions.</p>

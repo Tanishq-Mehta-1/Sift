@@ -173,7 +173,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
 .auth-panel p, .taste-panel p { color: var(--muted); }
 .auth-panel form { display: flex; gap: 8px; }
 .auth-panel input { flex: 1; min-width: 0; }
-.auth-panel input, .taste-panel textarea {
+.auth-panel input, .taste-panel textarea, .source-form input {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -191,6 +191,18 @@ main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
 .taste-panel textarea { display: block; width: 100%; resize: vertical; line-height: 1.6; }
 .taste-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 13px; color: var(--muted); font-size: 12px; }
 .eyebrow { margin: 0 0 6px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+.source-settings { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+.source-settings h3 { margin: 0; font-size: 15px; }
+.source-settings > p { margin: 7px 0 12px; }
+.source-form { display: flex; gap: 8px; }
+.source-form input { flex: 1; min-width: 0; background: var(--bg); color: var(--ink); }
+.source-list { display: grid; gap: 8px; margin: 13px 0 0; padding: 0; list-style: none; }
+.source-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 6px; }
+.source-url { min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-size: 13px; }
+.source-remove { flex: 0 0 auto; padding: 5px 9px; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--muted); }
+.source-remove:hover { color: var(--ink); }
+.source-message { min-height: 0; margin: 0; font-size: 12px; }
+.source-message:empty { display: none; }
 .prompt-settings { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
 .prompt-settings summary { cursor: pointer; font-weight: 700; }
 .prompt-settings textarea { margin-top: 12px; }
@@ -208,6 +220,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
   .card-image { width: 50%; }
   .vote { padding: 3px 6px; font-size: 10px; }
   .auth-panel form { flex-direction: column; }
+  .source-form { flex-direction: column; }
 }
 @media (max-width: 390px) {
   .card-body { padding-right: 29%; }

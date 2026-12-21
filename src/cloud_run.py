@@ -11,7 +11,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 from dotenv import load_dotenv
 
-from collect import collect
+from collect import collect, load_sources, validate_sources
 from decide import decide_candidates, read_prompt
 from dedup import dedup_against, normalize_title, normalize_url
 from models import ArticleCandidate
@@ -65,6 +65,16 @@ def load_prompt(conn: psycopg.Connection) -> str:
     return row[0] if row else read_prompt()
 
 
+def load_sources_from_db(conn: psycopg.Connection) -> list[str]:
+    row = conn.execute("SELECT value FROM settings WHERE key = 'sources'").fetchone()
+    if not row:
+        return load_sources()
+    sources = json.loads(row[0])
+    if not isinstance(sources, list) or not all(isinstance(url, str) for url in sources):
+        raise ValueError("Stored sources must be a list of feed URLs")
+    return validate_sources(sources)
+
+
 def run(day: date | None = None) -> Digest:
     day = day or date.today()
     with connect() as conn:
@@ -81,12 +91,13 @@ def run(day: date | None = None) -> Digest:
 
             taste = load_taste(conn)
             system_prompt = load_prompt(conn)
+            feed_urls = load_sources_from_db(conn)
             urls = {r[0] for r in conn.execute("SELECT url_key FROM seen_stories")}
             titles = [r[0] for r in conn.execute(
                 "SELECT title_key FROM seen_stories WHERE first_seen >= now() - interval '7 days'"
             )]
             conn.commit()
-            candidates = collect()
+            candidates = collect(feed_urls=feed_urls)
             accepted, duplicate_skips = dedup_against(candidates, urls, titles)
             accepted, premium_skips = filter_premium(accepted)
             decisions = decide_candidates(
@@ -123,6 +134,10 @@ def migrate() -> None:
         conn.execute(
             "INSERT INTO settings (key, value) VALUES ('prompt', %s) "
             "ON CONFLICT (key) DO NOTHING", (read_prompt(),)
+        )
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES ('sources', %s) "
+            "ON CONFLICT (key) DO NOTHING", (json.dumps(load_sources()),)
         )
         for path in sorted(DIGEST_DIR.glob("????-??-??.json")):
             digest = Digest.model_validate_json(path.read_text(encoding="utf-8"))
