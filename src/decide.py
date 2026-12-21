@@ -121,6 +121,7 @@ def _decide_batch(
             DigestItem(
                 title=candidate.title,
                 link=candidate.link,
+                summary=(candidate.summary or "")[:MAX_SUMMARY_CHARS] or None,
                 image_url=candidate.image_url,
                 status=decision.status,
                 why_it_matters=decision.why_it_matters,

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f2ec">
+  <title>Sift — the useful part</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#feed" aria-label="Sift home">Sift<span class="brand-dot">.</span></a>
+    <nav aria-label="Sections">
+      <button type="button" class="nav active" data-view="feed">Today</button>
+      <button type="button" class="nav" data-view="stars">Starred</button>
+      <button type="button" class="nav" data-view="taste">Taste</button>
+    </nav>
+    <button type="button" id="theme" class="icon-button" aria-label="Toggle theme">◐</button>
+  </header>
+  <main>
+    <section class="intro">
+      <div><p class="eyebrow">YOUR DAILY SIGNAL</p><h1 id="view-title">Good morning.</h1>
+        <p id="view-subtitle" class="subhead">A quieter way to stay curious.</p></div>
+      <p id="date" class="date"></p>
+    </section>
+    <section id="auth" class="auth-panel" hidden>
+      <h2>Connect your Sift</h2><p>Enter the access token for this installation. It stays in this browser tab.</p>
+      <form id="auth-form"><input id="token" type="password" autocomplete="off" placeholder="Access token" required><button type="submit" class="primary">Connect</button></form>
+    </section>
+    <p id="message" role="status"></p>
+    <section id="feed-view">
+      <div class="section-heading"><h2>For you</h2><span id="count"></span></div>
+      <div id="cards" class="cards"></div>
+    </section>
+    <section id="stars-view" hidden>
+      <div class="section-heading"><h2>Saved stories</h2></div><div id="star-cards" class="cards"></div>
+    </section>
+    <section id="taste-view" hidden>
+      <div class="taste-panel"><p class="eyebrow">MAKE IT YOURS</p><h2>Your taste</h2>
+      <p>Describe what you want more of, what you want less of, and why. Sift reads this before the next digest.</p>
+      <textarea id="taste-text" maxlength="4000" rows="13" aria-label="Your taste profile"></textarea>
+      <div class="taste-actions"><span id="taste-count">0 / 4000</span><button id="save-taste" class="primary" type="button">Save taste</button></div></div>
+    </section>
+  </main>
+</body>
+</html>

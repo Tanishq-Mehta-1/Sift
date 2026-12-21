@@ -10,6 +10,7 @@ from collect import collect
 from decide import decide_candidates
 from dedup import dedupCandidates, save_seen
 from models import ArticleCandidate, DigestItem
+from premium import filter_premium
 from setupDB import DB_PATH
 from taste import load_taste_context
 
@@ -43,12 +44,13 @@ def run(
     taste_context = load_taste_context()
     candidates = collect()
     accepted, duplicate_skips = dedupCandidates(candidates, db_path)
+    accepted, premium_skips = filter_premium(accepted)
     decisions = decide_candidates(
         accepted,
         model_id=os.getenv("OPENROUTER_MODEL") or DEFAULT_MODEL,
         taste_context=taste_context,
     )
-    digest = Digest(items=[*decisions, *duplicate_skips])
+    digest = Digest(items=[*decisions, *duplicate_skips, *premium_skips])
 
     digest_path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None

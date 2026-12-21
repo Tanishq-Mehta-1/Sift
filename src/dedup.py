@@ -58,6 +58,7 @@ def addToSkipped(skipped: list[DigestItem], candidate: ArticleCandidate, reason:
         DigestItem(
             title=candidate.title,
             link=candidate.link,
+            summary=candidate.summary,
             image_url=candidate.image_url,
             status="skip",
             skip_reason=reason,
@@ -81,6 +82,15 @@ def dedupCandidates(
             )
         ]
 
+    return dedup_against(candidates, stored_urls, recent_titles)
+
+
+def dedup_against(
+    candidates: list[ArticleCandidate],
+    stored_urls: set[str],
+    recent_titles: list[str],
+) -> tuple[list[ArticleCandidate], list[DigestItem]]:
+    """Apply the same conservative matching to any storage backend."""
     accepted: list[ArticleCandidate] = []
     skipped: list[DigestItem] = []
     accepted_keys: list[tuple[str, str]] = []

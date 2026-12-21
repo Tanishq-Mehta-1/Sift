@@ -1,7 +1,11 @@
 *.md
 !taste.example.md
+!README.md
 seen_stories
 data/*.db
 .env
 data/digests/*.json
 data/eval/*.json
+node_modules/
+__pycache__/
+dist/

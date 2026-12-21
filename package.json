@@ -1,0 +1,16 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --check api/index.js && node --check web/app.js",
+    "build:function": "esbuild api/index.js --bundle --platform=node --target=node24 --format=esm --outfile=dist/index.mjs"
+  },
+  "dependencies": {
+    "@neon/config": "^1.18.1",
+    "@neon/functions": "^0.11.0",
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

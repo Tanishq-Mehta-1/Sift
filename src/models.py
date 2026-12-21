@@ -14,6 +14,7 @@ class ArticleCandidate(BaseModel):
 class DigestItem(BaseModel):
     title: str
     link: str
+    summary: str | None = None
     image_url: str | None = None
     status: Literal["keep", "skip"]
     why_it_matters: str | None = None

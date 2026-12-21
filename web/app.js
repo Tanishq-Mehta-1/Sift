@@ -1,0 +1,125 @@
+const apiBase = window.SIFT_API_URL;
+const state = { token: sessionStorage.getItem('sift-token') || '', items: [], starItems: [], stars: new Set(), feedback: {}, view: 'feed' };
+const $ = selector => document.querySelector(selector);
+
+function message(text) { $('#message').textContent = text; }
+function keyFor(link) {
+  const url = new URL(link);
+  url.hash = '';
+  for (const key of [...url.searchParams.keys()]) {
+    if (/^(utm_|mtm_|hsa_)/i.test(key) || ['fbclid','gclid','msclkid','mc_eid','yclid','_hsenc','_hsmi','igsh','si'].includes(key.toLowerCase())) url.searchParams.delete(key);
+  }
+  return url.toString();
+}
+async function api(path, method = 'GET', body) {
+  if (!apiBase) throw new Error('Set SIFT_API_URL in web/config.js');
+  const response = await fetch(new URL(path, apiBase), {
+    method, headers: { authorization: `Bearer ${state.token}`, 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (response.status === 401) { sessionStorage.removeItem('sift-token'); state.token = ''; $('#auth').hidden = false; }
+  if (!response.ok) throw new Error((await response.json()).error || `Request failed (${response.status})`);
+  return response.json();
+}
+function sourceFor(link) {
+  try { return new URL(link).hostname.replace(/^www\./, ''); } catch { return 'Article'; }
+}
+function button(label, className, onClick) {
+  const element = document.createElement('button');
+  element.type = 'button'; element.textContent = label; element.className = className;
+  element.addEventListener('click', onClick);
+  return element;
+}
+function card(item) {
+  const key = keyFor(item.link);
+  const article = document.createElement('article');
+  article.className = 'card' + (item.image_url ? '' : ' no-image');
+  article.tabIndex = 0;
+  article.setAttribute('aria-label', `Open ${item.title}`);
+  article.addEventListener('click', event => {
+    if (!event.target.closest('button, a')) window.open(item.link, '_blank', 'noopener,noreferrer');
+  });
+  article.addEventListener('keydown', event => {
+    if (event.target === article && event.key === 'Enter') window.open(item.link, '_blank', 'noopener,noreferrer');
+  });
+  const body = document.createElement('div'); body.className = 'card-body';
+  const top = document.createElement('div'); top.className = 'card-top';
+  const source = document.createElement('span'); source.className = 'source'; source.textContent = sourceFor(item.link);
+  const star = button(state.stars.has(key) ? '★' : '☆', 'star' + (state.stars.has(key) ? ' selected' : ''), async () => {
+    const next = !state.stars.has(key);
+    try { await api('star', 'POST', { link: item.link, starred: next });
+      if (next) { state.stars.add(key); state.starItems = [item, ...state.starItems.filter(starItem => keyFor(starItem.link) !== key)]; }
+      else { state.stars.delete(key); state.starItems = state.starItems.filter(starItem => keyFor(starItem.link) !== key); }
+      render();
+    } catch (error) { message(error.message); }
+  });
+  star.setAttribute('aria-label', state.stars.has(key) ? 'Remove star' : 'Star article');
+  top.append(source, star);
+  const title = document.createElement('h3');
+  const link = document.createElement('a'); link.href = item.link; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = item.title;
+  title.append(link);
+  const summary = document.createElement('p'); summary.className = 'summary';
+  summary.textContent = item.summary || item.why_it_matters || '';
+  const actions = document.createElement('div'); actions.className = 'card-actions';
+  for (const [choice, label] of [['interested', 'Interested'], ['not_interested', 'Not interested']]) {
+    const selected = state.feedback[key] === choice;
+    actions.append(button(label, 'vote' + (selected ? ' selected' : ''), async () => {
+      const next = selected ? null : choice;
+      try { await api('feedback', 'POST', { link: item.link, interest: next });
+        if (next) state.feedback[key] = next; else delete state.feedback[key]; render();
+      } catch (error) { message(error.message); }
+    }));
+  }
+  body.append(top, title, summary, actions); article.append(body);
+  if (item.image_url) {
+    const image = document.createElement('img'); image.className = 'card-image'; image.src = item.image_url; image.alt = '';
+    image.loading = 'lazy'; image.referrerPolicy = 'no-referrer';
+    image.addEventListener('error', () => { image.remove(); article.classList.add('no-image'); });
+    article.append(image);
+  }
+  return article;
+}
+function render() {
+  const feed = $('#cards'); feed.replaceChildren();
+  const kept = state.items.filter(item => item.status === 'keep');
+  kept.forEach(item => feed.append(card(item)));
+  $('#count').textContent = `${kept.length} stories`;
+  if (!kept.length) feed.textContent = 'No stories yet. The next scheduled digest will appear here.';
+  const stars = $('#star-cards'); stars.replaceChildren();
+  state.starItems.forEach(item => stars.append(card(item)));
+  if (!state.starItems.length) stars.textContent = 'Star a story to find it here later.';
+}
+async function refresh() {
+  if (!state.token) { $('#auth').hidden = false; return; }
+  message('Loading your digest…');
+  try {
+    const [digest, stars, taste] = await Promise.all([api('digest'), api('stars'), api('taste')]);
+    state.items = digest.items; state.starItems = stars.items;
+    state.stars = new Set(digest.stars); state.feedback = digest.feedback;
+    $('#date').textContent = digest.day ? new Date(digest.day).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+    $('#taste-text').value = taste.taste; $('#taste-count').textContent = `${taste.taste.length} / 4000`;
+    $('#auth').hidden = true; message(''); render();
+  } catch (error) { message(error.message); }
+}
+function show(view) {
+  state.view = view;
+  for (const name of ['feed', 'stars', 'taste']) $(`#${name}-view`).hidden = name !== view;
+  document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === view));
+  $('#view-title').textContent = { feed: 'Good morning.', stars: 'Worth keeping.', taste: 'Shape your signal.' }[view];
+  $('#view-subtitle').textContent = { feed: 'A quieter way to stay curious.', stars: 'Stories you saved for later.', taste: 'Tell Sift what matters to you.' }[view];
+  location.hash = view;
+}
+document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => show(button.dataset.view)));
+$('#auth-form').addEventListener('submit', event => { event.preventDefault(); state.token = $('#token').value.trim(); sessionStorage.setItem('sift-token', state.token); refresh(); });
+$('#taste-text').addEventListener('input', () => { $('#taste-count').textContent = `${$('#taste-text').value.length} / 4000`; });
+$('#save-taste').addEventListener('click', async () => {
+  try { await api('taste', 'PUT', { taste: $('#taste-text').value }); message('Taste saved. The next digest will use it.'); }
+  catch (error) { message(error.message); }
+});
+$('#theme').addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next; localStorage.setItem('sift-theme', next);
+});
+document.documentElement.dataset.theme = localStorage.getItem('sift-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+show(['feed', 'stars', 'taste'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'feed');
+refresh();
