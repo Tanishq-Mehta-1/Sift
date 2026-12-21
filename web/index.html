@@ -18,11 +18,12 @@
       <button type="button" class="nav" data-view="taste">Taste</button>
     </nav>
     <button type="button" id="theme" class="icon-button" aria-label="Toggle theme">◐</button>
+    <button type="button" id="logout" class="forget-device" hidden>Forget this device</button>
   </header>
   <main>
     <section id="auth" class="auth-panel" hidden>
-      <h2>Connect your Sift</h2><p>Enter the access token for this installation. It stays in this browser tab.</p>
-      <form id="auth-form"><input id="token" type="password" autocomplete="off" placeholder="Access token" required><button type="submit" class="primary">Connect</button></form>
+      <h2>Connect your Sift</h2><p>Enter the token once to remember this browser. You can clear it with “Forget this device”.</p>
+      <form id="auth-form"><input id="token" type="password" autocomplete="off" placeholder="Access token" required><button type="submit" class="primary">Remember this device</button></form>
     </section>
     <p id="message" role="status"></p>
     <section id="feed-view">

@@ -64,6 +64,8 @@ nav { display: flex; gap: 2px; margin-left: auto; }
 .nav:hover, .icon-button:hover { background: var(--soft); color: var(--ink); }
 .nav.active { color: var(--ink); font-weight: 700; }
 .icon-button { font-size: 19px; padding: 4px 9px; }
+.forget-device { border: 0; background: transparent; color: var(--muted); padding: 7px 0 7px 5px; font-size: 11px; }
+.forget-device:hover { color: var(--ink); text-decoration: underline; }
 main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
 #message { min-height: 0; margin: 0; color: var(--muted); }
 #message:not(:empty) { margin-bottom: 14px; }
@@ -82,8 +84,21 @@ main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
 .card:hover { border-color: var(--muted); transform: translateY(-1px); }
 .card:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .card.no-image { min-height: 0; }
-.card-body { position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; padding: 15px 32% 14px 19px; }
+.card-body { position: relative; z-index: 2; display: flex; flex-direction: column; min-width: 0; padding: 15px 32% 14px 19px; }
 .card.no-image .card-body { padding-right: 19px; }
+.card.has-image::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(to right,
+    var(--card) 0%,
+    var(--card) 40%,
+    color-mix(in srgb, var(--card) 96%, transparent) 61%,
+    color-mix(in srgb, var(--card) 84%, transparent) 82%,
+    transparent 100%);
+  content: "";
+  pointer-events: none;
+}
 .card-top { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
 .source {
   overflow: hidden;
@@ -136,6 +151,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
   height: 100%;
   object-fit: cover;
   background: var(--soft);
+  opacity: .24;
   pointer-events: none;
   -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 60%);
   mask-image: linear-gradient(to right, transparent 0%, #000 60%);
@@ -179,6 +195,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
   .topbar { gap: 7px; min-height: 56px; padding: 0 13px; }
   .brand { font-size: 21px; }
   .nav { padding: 7px 8px; font-size: 12px; }
+  .forget-device { max-width: 57px; padding-left: 0; font-size: 9px; line-height: 1.15; }
   main { padding: 12px 10px 50px; }
   .card { min-height: 133px; }
   .card-body { padding: 11px 31% 11px 12px; }

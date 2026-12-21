@@ -1,8 +1,17 @@
 const apiBase = window.SIFT_API_URL;
-const state = { token: sessionStorage.getItem('sift-token') || '', items: [], starItems: [], stars: new Set(), feedback: {}, view: 'feed' };
+const savedToken = localStorage.getItem('sift-token') || sessionStorage.getItem('sift-token') || '';
+const state = { token: savedToken, items: [], starItems: [], stars: new Set(), feedback: {}, view: 'feed' };
+if (savedToken && !localStorage.getItem('sift-token')) localStorage.setItem('sift-token', savedToken);
 const $ = selector => document.querySelector(selector);
 
 function message(text) { $('#message').textContent = text; }
+function forgetDevice() {
+  localStorage.removeItem('sift-token'); sessionStorage.removeItem('sift-token');
+  state.token = ''; state.items = []; state.starItems = []; state.stars.clear(); state.feedback = {};
+  $('#cards').replaceChildren(); $('#star-cards').replaceChildren();
+  $('#taste-text').value = ''; $('#prompt-text').value = '';
+  $('#logout').hidden = true; $('#auth').hidden = false;
+}
 function keyFor(link) {
   const url = new URL(link);
   url.hash = '';
@@ -17,7 +26,9 @@ async function api(path, method = 'GET', body) {
     method, headers: { authorization: `Bearer ${state.token}`, 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (response.status === 401) { sessionStorage.removeItem('sift-token'); state.token = ''; $('#auth').hidden = false; }
+  if (response.status === 401) {
+    forgetDevice();
+  }
   if (!response.ok) throw new Error((await response.json()).error || `Request failed (${response.status})`);
   return response.json();
 }
@@ -33,7 +44,7 @@ function button(label, className, onClick) {
 function card(item) {
   const key = keyFor(item.link);
   const article = document.createElement('article');
-  article.className = 'card' + (item.image_url ? '' : ' no-image');
+  article.className = 'card' + (item.image_url ? ' has-image' : ' no-image');
   article.tabIndex = 0;
   article.setAttribute('aria-label', `Open ${item.title}`);
   article.addEventListener('click', event => {
@@ -74,7 +85,7 @@ function card(item) {
   if (item.image_url) {
     const image = document.createElement('img'); image.className = 'card-image'; image.src = item.image_url; image.alt = '';
     image.loading = 'lazy'; image.referrerPolicy = 'no-referrer';
-    image.addEventListener('error', () => { image.remove(); article.classList.add('no-image'); });
+    image.addEventListener('error', () => { image.remove(); article.classList.remove('has-image'); article.classList.add('no-image'); });
     article.append(image);
   }
   return article;
@@ -101,7 +112,7 @@ async function refresh() {
     state.stars = new Set(digest.stars); state.feedback = digest.feedback;
     $('#taste-text').value = taste.taste; $('#taste-count').textContent = `${taste.taste.length} / 4000`;
     $('#prompt-text').value = prompt.prompt; $('#prompt-count').textContent = `${prompt.prompt.length} / 8000`;
-    $('#auth').hidden = true; message(''); render();
+    $('#auth').hidden = true; $('#logout').hidden = false; message(''); render();
   } catch (error) { message(error.message); }
 }
 function show(view) {
@@ -111,7 +122,18 @@ function show(view) {
   location.hash = view;
 }
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => show(button.dataset.view)));
-$('#auth-form').addEventListener('submit', event => { event.preventDefault(); state.token = $('#token').value.trim(); sessionStorage.setItem('sift-token', state.token); refresh(); });
+$('#auth-form').addEventListener('submit', event => {
+  event.preventDefault();
+  state.token = $('#token').value.trim();
+  localStorage.setItem('sift-token', state.token);
+  sessionStorage.removeItem('sift-token');
+  $('#token').value = '';
+  refresh();
+});
+$('#logout').addEventListener('click', () => {
+  forgetDevice();
+  message('This browser no longer remembers your token.');
+});
 $('#taste-text').addEventListener('input', () => { $('#taste-count').textContent = `${$('#taste-text').value.length} / 4000`; });
 $('#prompt-text').addEventListener('input', () => { $('#prompt-count').textContent = `${$('#prompt-text').value.length} / 8000`; });
 $('#save-taste').addEventListener('click', async () => {
