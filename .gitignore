@@ -8,5 +8,6 @@ data/*.db
 data/digests/*.json
 data/eval/*.json
 node_modules/
+.venv/
 __pycache__/
 dist/

@@ -8,10 +8,10 @@ from pydantic import BaseModel, ConfigDict
 
 from collect import collect
 from decide import decide_candidates
-from dedup import dedupCandidates, save_seen
+from dedup import dedup_candidates, save_seen
 from models import ArticleCandidate, DigestItem
 from premium import filter_premium
-from setupDB import DB_PATH
+from setup_db import DB_PATH
 from taste import load_taste_context
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -43,7 +43,7 @@ def run(
 
     taste_context = load_taste_context()
     candidates = collect()
-    accepted, duplicate_skips = dedupCandidates(candidates, db_path)
+    accepted, duplicate_skips = dedup_candidates(candidates, db_path)
     accepted, premium_skips = filter_premium(accepted)
     decisions = decide_candidates(
         accepted,

@@ -6,10 +6,10 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from models import ArticleCandidate, DigestItem
-from setupDB import DB_PATH, setupDB
+from setup_db import DB_PATH, setup_db
 
-tracking_prefixes = ("utm_", "mtm_", "hsa_")
-tracking_exact = {
+TRACKING_PREFIXES = ("utm_", "mtm_", "hsa_")
+TRACKING_EXACT = {
     "fbclid",
     "gclid",
     "msclkid",
@@ -23,13 +23,13 @@ tracking_exact = {
 SKIP_RATIO = 0.90
 
 
-def normaliseURL(url: str) -> str:
+def normalize_url(url: str) -> str:
     parts = urlsplit(url)
     clean_query = [
         (key, value)
         for key, value in parse_qsl(parts.query, keep_blank_values=True)
-        if not key.lower().startswith(tracking_prefixes)
-        and key.lower() not in tracking_exact
+        if not key.lower().startswith(TRACKING_PREFIXES)
+        and key.lower() not in TRACKING_EXACT
     ]
     return urlunsplit(
         (
@@ -42,7 +42,7 @@ def normaliseURL(url: str) -> str:
     )
 
 
-def normaliseTitle(title: str) -> str:
+def normalize_title(title: str) -> str:
     table = str.maketrans(string.punctuation, " " * len(string.punctuation))
     return re.sub(r"\s+", " ", title.casefold().translate(table)).strip()
 
@@ -53,7 +53,9 @@ def titles_match(first: str, second: str) -> bool:
     )
 
 
-def addToSkipped(skipped: list[DigestItem], candidate: ArticleCandidate, reason: str):
+def add_skipped_item(
+    skipped: list[DigestItem], candidate: ArticleCandidate, reason: str
+) -> None:
     skipped.append(
         DigestItem(
             title=candidate.title,
@@ -66,10 +68,10 @@ def addToSkipped(skipped: list[DigestItem], candidate: ArticleCandidate, reason:
     )
 
 
-def dedupCandidates(
+def dedup_candidates(
     candidates: list[ArticleCandidate], db_path: Path = DB_PATH
 ) -> tuple[list[ArticleCandidate], list[DigestItem]]:
-    setupDB(db_path)
+    setup_db(db_path)
     with sqlite3.connect(db_path) as conn:
         stored_urls = {
             url_key for (url_key,) in conn.execute("SELECT url_key FROM seen_stories")
@@ -95,31 +97,35 @@ def dedup_against(
     skipped: list[DigestItem] = []
     accepted_keys: list[tuple[str, str]] = []
     for candidate in candidates:
-        url_key = normaliseURL(candidate.link)
-        title_key = normaliseTitle(candidate.title)
+        url_key = normalize_url(candidate.link)
+        title_key = normalize_title(candidate.title)
         if url_key in stored_urls or any(url_key == url for url, _ in accepted_keys):
-            addToSkipped(skipped, candidate, "duplicate url")
+            add_skipped_item(skipped, candidate, "duplicate url")
             continue
         if any(titles_match(title_key, title) for title in recent_titles):
-            addToSkipped(skipped, candidate, "duplicate title")
+            add_skipped_item(skipped, candidate, "duplicate title")
             continue
         if any(titles_match(title_key, title) for _, title in accepted_keys):
-            addToSkipped(skipped, candidate, "duplicate title")
+            add_skipped_item(skipped, candidate, "duplicate title")
             continue
 
         accepted.append(candidate)
         accepted_keys.append((url_key, title_key))
     return accepted, skipped
 
-def save_seen(candidates: list[ArticleCandidate], db_path: Path = DB_PATH) -> None:
 
-    setupDB(db_path)
+def save_seen(candidates: list[ArticleCandidate], db_path: Path = DB_PATH) -> None:
+    setup_db(db_path)
     with sqlite3.connect(db_path) as conn:
         conn.executemany(
             "INSERT OR IGNORE INTO seen_stories "
             "(url_key, title_key, original_url) VALUES (?, ?, ?)",
             (
-                (normaliseURL(candidate.link), normaliseTitle(candidate.title), candidate.link)
+                (
+                    normalize_url(candidate.link),
+                    normalize_title(candidate.title),
+                    candidate.link,
+                )
                 for candidate in candidates
             ),
         )

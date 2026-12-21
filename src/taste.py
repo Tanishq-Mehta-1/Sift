@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from dedup import normaliseURL
+from dedup import normalize_url
 from models import DigestItem
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -71,7 +71,7 @@ def record_feedback(
             "title=excluded.title, original_url=excluded.original_url, "
             "interest=excluded.interest, updated_at=excluded.updated_at",
             (
-                normaliseURL(feedback.link),
+                normalize_url(feedback.link),
                 feedback.title,
                 feedback.link,
                 feedback.interest,

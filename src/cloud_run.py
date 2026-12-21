@@ -13,11 +13,11 @@ from dotenv import load_dotenv
 
 from collect import collect
 from decide import decide_candidates, read_prompt
-from dedup import dedup_against, normaliseTitle, normaliseURL
+from dedup import dedup_against, normalize_title, normalize_url
 from models import ArticleCandidate
 from premium import filter_premium
 from run import DEFAULT_MODEL, DIGEST_DIR, Digest, PROJECT_ROOT
-from setupDB import DB_PATH
+from setup_db import DB_PATH
 from taste import FEEDBACK_DB_PATH, MAX_FEEDBACK_EXAMPLES, MAX_TASTE_CHARS, TasteContext, InterestFeedback, TASTE_PATH
 
 SCHEMA = PROJECT_ROOT / "db" / "schema.sql"
@@ -44,7 +44,7 @@ def save_seen(conn: psycopg.Connection, candidates: list[ArticleCandidate]) -> N
         cur.executemany(
             "INSERT INTO seen_stories (url_key, title_key, original_url) "
             "VALUES (%s, %s, %s) ON CONFLICT (url_key) DO NOTHING",
-            [(normaliseURL(c.link), normaliseTitle(c.title), c.link) for c in candidates],
+            [(normalize_url(c.link), normalize_title(c.title), c.link) for c in candidates],
         )
 
 
