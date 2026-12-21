@@ -4,3 +4,4 @@ seen_stories
 data/*.db
 .env
 data/digests/*.json
+data/eval/*.json

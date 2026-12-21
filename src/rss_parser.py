@@ -66,7 +66,13 @@ def fetch_image_url(entry):
 def fetch_feed_candidates(feed_url: str, limit: int = 30) -> list[ArticleCandidate]:
 
     feed = feedparser.parse(feed_url)
-    req = feed["items"][:limit]
+    status = feed.get("status")
+    if isinstance(status, int) and status >= 400:
+        raise RuntimeError(f"Feed {feed_url} returned HTTP {status}")
+    entries = feed.get("items") or []
+    if feed.get("bozo") and not entries:
+        raise ValueError(f"Could not parse feed {feed_url}: {feed.get('bozo_exception')}")
+    req = entries[:limit]
 
     candidates = []
     for entry in req:
