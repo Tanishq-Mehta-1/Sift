@@ -2,10 +2,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 from models import ArticleCandidate
 import requests
-import sys
 
 base_url = "https://hacker-news.firebaseio.com/v0"
-
 
 def fetch_item(id: int) -> ArticleCandidate | None:
     try:
@@ -28,9 +26,8 @@ def fetch_item(id: int) -> ArticleCandidate | None:
         )
 
     except Exception as e:
-        print(f"Error processing id [{id}]: {str(e)}", file=sys.stderr)
+        print(f"Error processing id [{id}]: {str(e)}")
         return None
-
 
 def fetch_hn_candidates(limit: int = 30) -> list[ArticleCandidate]:
     response = requests.get(f"{base_url}/topstories.json", timeout=10)

@@ -102,7 +102,7 @@ def dedupCandidates(
     return accepted, skipped
 
 def save_seen(candidates: list[ArticleCandidate], db_path: Path = DB_PATH) -> None:
-    """Record processed stories after the final digest has been written."""
+
     setupDB(db_path)
     with sqlite3.connect(db_path) as conn:
         conn.executemany(

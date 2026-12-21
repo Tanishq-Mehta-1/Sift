@@ -1,3 +1,6 @@
 *.md
+!taste.example.md
 seen_stories
 data/*.db
+.env
+data/digests/*.json
