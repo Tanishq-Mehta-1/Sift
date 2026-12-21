@@ -82,10 +82,14 @@ function card(item) {
 function render() {
   const feed = $('#cards'); feed.replaceChildren();
   const kept = state.items.filter(item => item.status === 'keep');
-  kept.forEach(item => feed.append(card(item)));
+  const imagesFirst = items => items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => Number(Boolean(b.item.image_url)) - Number(Boolean(a.item.image_url)) || a.index - b.index)
+    .map(({ item }) => item);
+  imagesFirst(kept).forEach(item => feed.append(card(item)));
   if (!kept.length) feed.textContent = 'No stories yet. The next scheduled digest will appear here.';
   const stars = $('#star-cards'); stars.replaceChildren();
-  state.starItems.forEach(item => stars.append(card(item)));
+  imagesFirst(state.starItems).forEach(item => stars.append(card(item)));
   if (!state.starItems.length) stars.textContent = 'Star a story to find it here later.';
 }
 async function refresh() {

@@ -69,8 +69,8 @@ main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
 #message:not(:empty) { margin-bottom: 14px; }
 .cards { display: grid; gap: 10px; }
 .card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 154px;
+  position: relative;
+  display: block;
   min-height: 150px;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -81,8 +81,9 @@ main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
 }
 .card:hover { border-color: var(--muted); transform: translateY(-1px); }
 .card:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.card.no-image { grid-template-columns: 1fr; min-height: 0; }
-.card-body { display: flex; flex-direction: column; min-width: 0; padding: 15px 19px 14px; }
+.card.no-image { min-height: 0; }
+.card-body { position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; padding: 15px 32% 14px 19px; }
+.card.no-image .card-body { padding-right: 19px; }
 .card-top { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
 .source {
   overflow: hidden;
@@ -126,7 +127,19 @@ main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
 }
 .vote:hover { border-color: var(--muted); color: var(--ink); }
 .vote.selected { border-color: var(--ink); background: var(--ink); color: var(--button-ink); }
-.card-image { width: 100%; height: 100%; min-height: 150px; object-fit: cover; background: var(--soft); }
+.card-image {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  right: 0;
+  width: 62%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--soft);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 60%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 60%);
+}
 .section-heading { margin: 4px 0 15px; }
 .section-heading h2 { margin: 0; font-size: 16px; }
 .auth-panel, .taste-panel {
@@ -167,16 +180,17 @@ main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
   .brand { font-size: 21px; }
   .nav { padding: 7px 8px; font-size: 12px; }
   main { padding: 12px 10px 50px; }
-  .card { grid-template-columns: minmax(0, 1fr) 108px; min-height: 133px; }
-  .card-body { padding: 11px 12px; }
+  .card { min-height: 133px; }
+  .card-body { padding: 11px 31% 11px 12px; }
+  .card.no-image .card-body { padding-right: 12px; }
   .card h3 { font-size: 15px; line-height: 1.3; }
   .summary { font-size: 12px; -webkit-line-clamp: 2; }
-  .card-image { min-height: 133px; }
+  .card-image { width: 59%; }
   .vote { padding: 3px 6px; font-size: 10px; }
   .auth-panel form { flex-direction: column; }
 }
 @media (max-width: 390px) {
-  .card { grid-template-columns: minmax(0, 1fr) 88px; }
+  .card-body { padding-right: 29%; }
   .summary { -webkit-line-clamp: 1; }
   .card-actions { gap: 4px; }
 }
