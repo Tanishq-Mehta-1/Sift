@@ -6,7 +6,7 @@ A single-reader tech news digest. Python collects Hacker News and configured RSS
 
 1. Install Python 3.12+ and `pip install -r requirements.txt`.
 2. Put `OPENROUTER_API_KEY=...` in ignored `.env`. Optionally set `OPENROUTER_MODEL`; the default is `nvidia/nemotron-3.5-super-vl:free`.
-3. Edit `sources.json` to add RSS or Atom feeds and copy `taste.example.md` to ignored `taste.md` if you want a profile.
+3. Edit `sources.json` to add RSS or Atom feeds, copy `taste.example.md` to ignored `taste.md` if you want a profile, and edit tracked `prompt.md` to change the model's decision instructions.
 4. Run `python src/run.py`. The result is `data/digests/YYYY-MM-DD.json`; another run that day returns the same validated digest.
 
 ## Hosted single-user setup
@@ -19,6 +19,8 @@ The hosted path uses free tier services: Neon Postgres plus a Neon Function, a R
 4. Set `window.SIFT_API_URL` in `web/config.js` to the Function invocation URL with a trailing slash. Deploy `web/` as a Render static site (no build command needed; publish directory `web`). Set its URL as `SIFT_ORIGIN` in Neon.
 5. Add `DATABASE_URL` and `OPENROUTER_API_KEY` as GitHub repository Actions secrets. The daily workflow runs at 01:30 UTC; the weekly cleanup runs Sunday at 02:00 UTC. Both support manual `workflow_dispatch` runs. GitHub scheduled runs can be delayed, so the site shows the latest successful digest.
 
-`python src/cloud_run.py run` also runs the hosted pipeline manually. It returns an existing digest for the current day and repairs seen memory. New runs write digest and seen memory together in Postgres. `python src/cloud_run.py cleanup` removes digests and seen memory older than 90 days; stars, taste, and feedback remain. The hosted taste editor stores the profile in Postgres, while `taste.md` remains the local profile used by `src/run.py`.
+`python src/cloud_run.py run` also runs the hosted pipeline manually. It returns an existing digest for the current day and repairs seen memory. New runs write digest and seen memory together in Postgres. `python src/cloud_run.py cleanup` removes digests and seen memory older than 90 days; stars, taste, and feedback remain. The hosted Taste page edits the profile and decision prompt in Postgres; local runs read `taste.md` and `prompt.md`. Prompt changes affect only the next new digest.
+
+Sift looks for `og:image`, `twitter:image`, and similar page metadata while checking article access. It keeps feed images when provided. Sites that do not expose a usable image may still produce text-only cards.
 
 The web API is private to holders of the access token. Keep the token out of source, browser screenshots, and public chat. All installations are single-user; use separate credentials and databases for separate readers.

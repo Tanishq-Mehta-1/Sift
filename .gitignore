@@ -1,6 +1,7 @@
 *.md
 !taste.example.md
 !README.md
+!prompt.md
 seen_stories
 data/*.db
 .env

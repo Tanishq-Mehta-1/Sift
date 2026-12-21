@@ -12,7 +12,7 @@ from psycopg.types.json import Jsonb
 from dotenv import load_dotenv
 
 from collect import collect
-from decide import decide_candidates
+from decide import decide_candidates, read_prompt
 from dedup import dedup_against, normaliseTitle, normaliseURL
 from models import ArticleCandidate
 from premium import filter_premium
@@ -60,6 +60,11 @@ def load_taste(conn: psycopg.Connection) -> TasteContext:
     )
 
 
+def load_prompt(conn: psycopg.Connection) -> str:
+    row = conn.execute("SELECT value FROM settings WHERE key = 'prompt'").fetchone()
+    return row[0] if row else read_prompt()
+
+
 def run(day: date | None = None) -> Digest:
     day = day or date.today()
     with connect() as conn:
@@ -75,6 +80,7 @@ def run(day: date | None = None) -> Digest:
                 return digest
 
             taste = load_taste(conn)
+            system_prompt = load_prompt(conn)
             urls = {r[0] for r in conn.execute("SELECT url_key FROM seen_stories")}
             titles = [r[0] for r in conn.execute(
                 "SELECT title_key FROM seen_stories WHERE first_seen >= now() - interval '7 days'"
@@ -87,6 +93,7 @@ def run(day: date | None = None) -> Digest:
                 accepted,
                 model_id=os.getenv("OPENROUTER_MODEL") or DEFAULT_MODEL,
                 taste_context=taste,
+                system_prompt=system_prompt,
             )
             digest = Digest(items=[*decisions, *duplicate_skips, *premium_skips])
             conn.execute(
@@ -113,6 +120,10 @@ def cleanup() -> None:
 def migrate() -> None:
     """Import existing ignored local data once; safe to retry."""
     with connect() as conn:
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES ('prompt', %s) "
+            "ON CONFLICT (key) DO NOTHING", (read_prompt(),)
+        )
         for path in sorted(DIGEST_DIR.glob("????-??-??.json")):
             digest = Digest.model_validate_json(path.read_text(encoding="utf-8"))
             conn.execute(
@@ -162,6 +173,10 @@ if __name__ == "__main__":
     if args.command == "setup":
         with connect() as connection:
             setup(connection)
+            connection.execute(
+                "INSERT INTO settings (key, value) VALUES ('prompt', %s) "
+                "ON CONFLICT (key) DO NOTHING", (read_prompt(),)
+            )
     elif args.command == "run":
         digest = run()
         print(json.dumps({"items": len(digest.items), "day": date.today().isoformat()}))

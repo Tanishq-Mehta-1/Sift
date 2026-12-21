@@ -1,6 +1,7 @@
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Literal
 
 import requests
@@ -12,16 +13,18 @@ from taste import TasteContext
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
 MAX_SUMMARY_CHARS = 1500
 MAX_BATCH_WORKERS = 2
-SYSTEM_PROMPT = """You curate Sift, a balanced daily tech digest.
-Keep concrete AI/ML research, technical advances, useful projects, and clear explainers.
-Skip PR, hype, fluff, and repetitive doomposting unless there is substantial new evidence
-or technical insight. Judge only from supplied article information; do not invent facts.
-Use the reader profile and interest feedback when supplied to judge personal relevance.
-Feedback describes interest, not whether an article's claims are true. Keep the same
-evidence standard and output format for every reader.
-Return one decision for every input index. For each keep, give one specific sentence about
-why it matters and set skip_reason to null. For each skip, give one specific skip_reason
-and set why_it_matters to null. Avoid generic reasons."""
+PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompt.md"
+MAX_PROMPT_CHARS = 8000
+
+
+def read_prompt(path: Path = PROMPT_PATH) -> str:
+    prompt = path.read_text(encoding="utf-8").strip()
+    if not prompt or len(prompt) > MAX_PROMPT_CHARS:
+        raise ValueError(f"Prompt must contain 1–{MAX_PROMPT_CHARS} characters")
+    return prompt
+
+
+SYSTEM_PROMPT = read_prompt()
 
 
 class Decision(BaseModel):
@@ -53,6 +56,7 @@ def _decide_batch(
     model_id: str,
     api_key: str,
     taste_context: TasteContext | None = None,
+    system_prompt: str = SYSTEM_PROMPT,
 ) -> list[DigestItem]:
     articles = [
         {
@@ -63,7 +67,7 @@ def _decide_batch(
         }
         for index, candidate in enumerate(batch)
     ]
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    messages = [{"role": "system", "content": system_prompt}]
     if taste_context and (taste_context.profile or taste_context.feedback):
         messages.append(
             {
@@ -138,12 +142,16 @@ def decide_candidates(
     model_id: str | None = None,
     api_key: str | None = None,
     taste_context: TasteContext | None = None,
+    system_prompt: str | None = None,
 ) -> list[DigestItem]:
     """Classify candidates; raise on a failed batch so the run can be retried."""
     if not 1 <= batch_size <= 8:
         raise ValueError("batch_size must be between 1 and 8")
     if not candidates:
         return []
+    system_prompt = read_prompt() if system_prompt is None else system_prompt.strip()
+    if not system_prompt or len(system_prompt) > MAX_PROMPT_CHARS:
+        raise ValueError(f"Prompt must contain 1–{MAX_PROMPT_CHARS} characters")
     model_id = model_id or os.getenv("OPENROUTER_MODEL")
     api_key = api_key or os.getenv("OPENROUTER_API_KEY")
     if not model_id or not api_key:
@@ -155,7 +163,7 @@ def decide_candidates(
     ]
 
     def classify(batch: list[ArticleCandidate]) -> list[DigestItem]:
-        return _decide_batch(batch, model_id, api_key, taste_context)
+        return _decide_batch(batch, model_id, api_key, taste_context, system_prompt)
 
     with ThreadPoolExecutor(max_workers=MAX_BATCH_WORKERS) as executor:
         results = executor.map(classify, batches)

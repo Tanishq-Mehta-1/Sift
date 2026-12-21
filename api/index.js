@@ -88,6 +88,21 @@ export default {
           return json({ taste: body.taste }, 200, origin);
         }
       }
+      if (path === '/prompt') {
+        if (request.method === 'GET') {
+          const result = await pool.query("SELECT value FROM settings WHERE key = 'prompt'");
+          return json({ prompt: result.rows[0]?.value || '' }, 200, origin);
+        }
+        if (request.method === 'PUT') {
+          const body = await request.json();
+          if (typeof body.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > 8000) {
+            return json({ error: 'Prompt must contain 1–8000 characters' }, 400, origin);
+          }
+          const prompt = body.prompt.trim();
+          await pool.query("INSERT INTO settings (key, value) VALUES ('prompt', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [prompt]);
+          return json({ prompt }, 200, origin);
+        }
+      }
       if (request.method === 'POST' && path === '/feedback') {
         const body = await request.json();
         if (typeof body.link !== 'string' || !['interested', 'not_interested', null].includes(body.interest)) return json({ error: 'Invalid feedback' }, 400, origin);

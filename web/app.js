@@ -83,7 +83,6 @@ function render() {
   const feed = $('#cards'); feed.replaceChildren();
   const kept = state.items.filter(item => item.status === 'keep');
   kept.forEach(item => feed.append(card(item)));
-  $('#count').textContent = `${kept.length} stories`;
   if (!kept.length) feed.textContent = 'No stories yet. The next scheduled digest will appear here.';
   const stars = $('#star-cards'); stars.replaceChildren();
   state.starItems.forEach(item => stars.append(card(item)));
@@ -93,11 +92,11 @@ async function refresh() {
   if (!state.token) { $('#auth').hidden = false; return; }
   message('Loading your digest…');
   try {
-    const [digest, stars, taste] = await Promise.all([api('digest'), api('stars'), api('taste')]);
+    const [digest, stars, taste, prompt] = await Promise.all([api('digest'), api('stars'), api('taste'), api('prompt')]);
     state.items = digest.items; state.starItems = stars.items;
     state.stars = new Set(digest.stars); state.feedback = digest.feedback;
-    $('#date').textContent = digest.day ? new Date(digest.day).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '';
     $('#taste-text').value = taste.taste; $('#taste-count').textContent = `${taste.taste.length} / 4000`;
+    $('#prompt-text').value = prompt.prompt; $('#prompt-count').textContent = `${prompt.prompt.length} / 8000`;
     $('#auth').hidden = true; message(''); render();
   } catch (error) { message(error.message); }
 }
@@ -105,15 +104,18 @@ function show(view) {
   state.view = view;
   for (const name of ['feed', 'stars', 'taste']) $(`#${name}-view`).hidden = name !== view;
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === view));
-  $('#view-title').textContent = { feed: 'Good morning.', stars: 'Worth keeping.', taste: 'Shape your signal.' }[view];
-  $('#view-subtitle').textContent = { feed: 'A quieter way to stay curious.', stars: 'Stories you saved for later.', taste: 'Tell Sift what matters to you.' }[view];
   location.hash = view;
 }
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => show(button.dataset.view)));
 $('#auth-form').addEventListener('submit', event => { event.preventDefault(); state.token = $('#token').value.trim(); sessionStorage.setItem('sift-token', state.token); refresh(); });
 $('#taste-text').addEventListener('input', () => { $('#taste-count').textContent = `${$('#taste-text').value.length} / 4000`; });
+$('#prompt-text').addEventListener('input', () => { $('#prompt-count').textContent = `${$('#prompt-text').value.length} / 8000`; });
 $('#save-taste').addEventListener('click', async () => {
   try { await api('taste', 'PUT', { taste: $('#taste-text').value }); message('Taste saved. The next digest will use it.'); }
+  catch (error) { message(error.message); }
+});
+$('#save-prompt').addEventListener('click', async () => {
+  try { await api('prompt', 'PUT', { prompt: $('#prompt-text').value }); message('Prompt saved. The next digest will use it.'); }
   catch (error) { message(error.message); }
 });
 $('#theme').addEventListener('click', () => {
