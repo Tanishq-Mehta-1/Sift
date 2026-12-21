@@ -5,9 +5,9 @@ import { attachDatabasePool } from '@neon/functions';
 const databaseUrl = process.env.DATABASE_URL;
 const accessToken = process.env.SIFT_ACCESS_TOKEN;
 const allowedOrigin = process.env.SIFT_ORIGIN;
-if (!databaseUrl || !accessToken || !allowedOrigin) {
-  throw new Error('DATABASE_URL, SIFT_ACCESS_TOKEN, and SIFT_ORIGIN are required');
-}
+if (!databaseUrl) throw new Error('DATABASE_URL is required');
+if (!accessToken) throw new Error('SIFT_ACCESS_TOKEN is required');
+if (!allowedOrigin) throw new Error('SIFT_ORIGIN is required');
 const pool = new Pool({ connectionString: databaseUrl, options: '-c search_path=sift,public', max: 5 });
 attachDatabasePool(pool);
 

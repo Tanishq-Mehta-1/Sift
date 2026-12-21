@@ -3,7 +3,7 @@
   "type": "module",
   "scripts": {
     "check": "node --check api/index.js && node --check web/app.js",
-    "build:function": "esbuild api/index.js --bundle --platform=node --target=node24 --format=esm --outfile=dist/index.mjs"
+    "build:function": "node scripts/build-function.mjs"
   },
   "dependencies": {
     "@neon/config": "^1.18.1",
