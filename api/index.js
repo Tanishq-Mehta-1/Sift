@@ -4,16 +4,16 @@ import { attachDatabasePool } from '@neon/functions';
 
 const databaseUrl = process.env.DATABASE_URL;
 const accessToken = process.env.SIFT_ACCESS_TOKEN;
-const allowedOrigin = process.env.SIFT_ORIGIN;
+const allowedOrigins = new Set((process.env.SIFT_ORIGIN || '').split(',').map(value => value.trim()).filter(Boolean));
 if (!databaseUrl) throw new Error('DATABASE_URL is required');
 if (!accessToken) throw new Error('SIFT_ACCESS_TOKEN is required');
-if (!allowedOrigin) throw new Error('SIFT_ORIGIN is required');
+if (!allowedOrigins.size) throw new Error('SIFT_ORIGIN is required');
 const pool = new Pool({ connectionString: databaseUrl, options: '-c search_path=sift,public', max: 5 });
 attachDatabasePool(pool);
 
 function json(value, status = 200, origin = null) {
   const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
-  if (origin === allowedOrigin) {
+  if (origin && allowedOrigins.has(origin)) {
     headers['access-control-allow-origin'] = origin;
     headers.vary = 'Origin';
   }
@@ -52,10 +52,10 @@ async function itemFor(link) {
 export default {
   async fetch(request) {
     const origin = request.headers.get('origin');
-    if (origin && origin !== allowedOrigin) return json({ error: 'Forbidden origin' }, 403);
+    if (origin && !allowedOrigins.has(origin)) return json({ error: 'Forbidden origin' }, 403);
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: {
-        'access-control-allow-origin': allowedOrigin,
+        'access-control-allow-origin': origin,
         'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
         'access-control-allow-headers': 'Authorization, Content-Type',
         'access-control-max-age': '3600',

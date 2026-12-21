@@ -92,10 +92,13 @@ main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
   inset: 0;
   background: linear-gradient(to right,
     var(--card) 0%,
-    var(--card) 40%,
-    color-mix(in srgb, var(--card) 96%, transparent) 61%,
-    color-mix(in srgb, var(--card) 84%, transparent) 82%,
-    transparent 100%);
+    var(--card) 38%,
+    color-mix(in srgb, var(--card) 99%, transparent) 48%,
+    color-mix(in srgb, var(--card) 94%, transparent) 58%,
+    color-mix(in srgb, var(--card) 82%, transparent) 68%,
+    color-mix(in srgb, var(--card) 58%, transparent) 78%,
+    color-mix(in srgb, var(--card) 28%, transparent) 86%,
+    transparent 94%);
   content: "";
   pointer-events: none;
 }
@@ -147,14 +150,14 @@ main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
   z-index: 0;
   top: 0;
   right: 0;
-  width: 62%;
+  width: 50%;
   height: 100%;
   object-fit: cover;
   background: var(--soft);
-  opacity: .24;
+  opacity: .92;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 60%);
-  mask-image: linear-gradient(to right, transparent 0%, #000 60%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 38%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 38%);
 }
 .section-heading { margin: 4px 0 15px; }
 .section-heading h2 { margin: 0; font-size: 16px; }
@@ -202,7 +205,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
   .card.no-image .card-body { padding-right: 12px; }
   .card h3 { font-size: 15px; line-height: 1.3; }
   .summary { font-size: 12px; -webkit-line-clamp: 2; }
-  .card-image { width: 59%; }
+  .card-image { width: 50%; }
   .vote { padding: 3px 6px; font-size: 10px; }
   .auth-panel form { flex-direction: column; }
 }
