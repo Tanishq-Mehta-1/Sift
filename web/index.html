@@ -13,22 +13,34 @@
 <body>
   <header class="topbar">
     <a class="brand" href="#feed" aria-label="Sift home">Sift<span class="brand-dot">.</span></a>
-    <nav aria-label="Sections">
+    <span id="last-updated" class="last-updated" aria-live="polite"></span>
+    <nav id="private-nav" aria-label="Sections" hidden>
       <button type="button" class="nav active" data-view="feed">Today</button>
       <button type="button" class="nav" data-view="stars">Starred</button>
       <button type="button" class="nav" data-view="taste">Taste</button>
     </nav>
+    <button type="button" id="owner-login" class="owner-login">Owner sign in</button>
     <button type="button" id="theme" class="icon-button" aria-label="Toggle theme">◐</button>
     <button type="button" id="logout" class="forget-device" hidden>Forget this device</button>
   </header>
   <main>
     <section id="auth" class="auth-panel" hidden>
-      <h2>Connect your Sift</h2><p>Enter the token once to remember this browser. You can clear it with “Forget this device”.</p>
-      <form id="auth-form"><input id="token" type="password" autocomplete="off" placeholder="Access token" required><button type="submit" class="primary">Remember this device</button></form>
+      <h2>Owner sign in</h2><p>Enter your access token to open your private Sift interface.</p>
+      <form id="auth-form"><input id="token" type="password" autocomplete="off" placeholder="Access token" required><button type="submit" class="primary">Continue</button><button type="button" id="cancel-login" class="quiet-button">Cancel</button></form>
     </section>
     <p id="message" role="status"></p>
     <section id="feed-view">
       <h1 class="sr-only">Latest stories</h1>
+      <div class="feed-toolbar">
+        <span id="feed-count" aria-live="polite"></span>
+        <label for="feed-limit">Show
+          <select id="feed-limit">
+            <option value="10">10</option>
+            <option value="20" selected>20</option>
+            <option value="all">All</option>
+          </select>
+        </label>
+      </div>
       <div id="cards" class="cards"></div>
     </section>
     <section id="stars-view" hidden>

@@ -140,14 +140,25 @@ export default {
         vary: 'Origin',
       } });
     }
-    if (!authorized(request)) return json({ error: 'Unauthorized' }, 401, origin);
     const path = new URL(request.url).pathname.replace(/\/$/, '');
+    const publicDigestRequest = request.method === 'GET' && path === '/public/digest';
+    if (!publicDigestRequest && !authorized(request)) return json({ error: 'Unauthorized' }, 401, origin);
     try {
+      if (publicDigestRequest) {
+        const latest = await pool.query('SELECT day::text AS day, created_at, payload FROM digests ORDER BY day DESC LIMIT 1');
+        const items = latest.rows[0]?.payload?.items || [];
+        return json({
+          day: latest.rows[0]?.day || null,
+          updated_at: latest.rows[0]?.created_at || null,
+          items: items.filter(item => item.status === 'keep'),
+        }, 200, origin);
+      }
       if (request.method === 'GET' && path === '/digest') {
-        const latest = await pool.query('SELECT day::text AS day, payload FROM digests ORDER BY day DESC LIMIT 1');
+        const latest = await pool.query('SELECT day::text AS day, created_at, payload FROM digests ORDER BY day DESC LIMIT 1');
         const stars = await pool.query('SELECT url_key FROM stars');
         const feedback = await pool.query('SELECT url_key, interest FROM interest_feedback');
-        return json({ day: latest.rows[0]?.day || null, items: latest.rows[0]?.payload?.items || [],
+        return json({ day: latest.rows[0]?.day || null, updated_at: latest.rows[0]?.created_at || null,
+          items: latest.rows[0]?.payload?.items || [],
           stars: stars.rows.map(row => row.url_key), feedback: Object.fromEntries(feedback.rows.map(row => [row.url_key, row.interest])) }, 200, origin);
       }
       if (request.method === 'GET' && path === '/stars') {

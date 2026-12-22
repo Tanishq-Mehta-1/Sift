@@ -97,16 +97,32 @@ def run(day: date | None = None) -> Digest:
                 "SELECT title_key FROM seen_stories WHERE first_seen >= now() - interval '7 days'"
             )]
             conn.commit()
-            candidates = collect(feed_urls=feed_urls)
-            accepted, duplicate_skips = dedup_against(candidates, urls, titles)
-            accepted, premium_skips = filter_premium(accepted)
-            decisions = decide_candidates(
-                accepted,
-                model_id=os.getenv("OPENROUTER_MODEL") or DEFAULT_MODEL,
-                taste_context=taste,
-                system_prompt=system_prompt,
-            )
-            digest = Digest(items=[*decisions, *duplicate_skips, *premium_skips])
+        finally:
+            conn.execute("SELECT pg_advisory_unlock(%s)", (LOCK_ID,))
+            conn.commit()
+
+    candidates = collect(feed_urls=feed_urls)
+    accepted, duplicate_skips = dedup_against(candidates, urls, titles)
+    accepted, premium_skips = filter_premium(accepted)
+    decisions = decide_candidates(
+        accepted,
+        model_id=os.getenv("OPENROUTER_MODEL") or DEFAULT_MODEL,
+        taste_context=taste,
+        system_prompt=system_prompt,
+    )
+    digest = Digest(items=[*decisions, *duplicate_skips, *premium_skips])
+
+    with connect() as conn:
+        locked = conn.execute("SELECT pg_try_advisory_lock(%s)", (LOCK_ID,)).fetchone()[0]
+        if not locked:
+            row = conn.execute("SELECT payload FROM digests WHERE day = %s", (day,)).fetchone()
+            if row:
+                return Digest.model_validate(row[0])
+            raise RuntimeError("Another digest job is already running")
+        try:
+            row = conn.execute("SELECT payload FROM digests WHERE day = %s", (day,)).fetchone()
+            if row:
+                return Digest.model_validate(row[0])
             conn.execute(
                 "INSERT INTO digests (day, payload) VALUES (%s, %s) "
                 "ON CONFLICT (day) DO NOTHING",
@@ -116,7 +132,6 @@ def run(day: date | None = None) -> Digest:
             conn.commit()
             return digest
         finally:
-            conn.rollback()
             conn.execute("SELECT pg_advisory_unlock(%s)", (LOCK_ID,))
             conn.commit()
 

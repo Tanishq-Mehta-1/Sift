@@ -53,7 +53,8 @@ button { cursor: pointer; }
   text-decoration: none;
 }
 .brand-dot { color: var(--muted); }
-nav { display: flex; gap: 2px; margin-left: auto; }
+.last-updated { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
+nav { display: flex; gap: 2px; margin-left: 16px; }
 .nav, .icon-button {
   border: 0;
   border-radius: 7px;
@@ -64,12 +65,30 @@ nav { display: flex; gap: 2px; margin-left: auto; }
 .nav:hover, .icon-button:hover { background: var(--soft); color: var(--ink); }
 .nav.active { color: var(--ink); font-weight: 700; }
 .icon-button { font-size: 19px; padding: 4px 9px; }
+.owner-login, .quiet-button {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  padding: 7px 10px;
+  font-size: 11px;
+}
+.owner-login:hover, .quiet-button:hover { background: var(--soft); }
 .forget-device { border: 0; background: transparent; color: var(--muted); padding: 7px 0 7px 5px; font-size: 11px; }
 .forget-device:hover { color: var(--ink); text-decoration: underline; }
 main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
 #message { min-height: 0; margin: 0; color: var(--muted); }
 #message:not(:empty) { margin-bottom: 14px; }
 .cards { display: grid; gap: 10px; }
+.feed-toolbar { display: flex; justify-content: space-between; align-items: center; margin: 0 1px 10px; color: var(--muted); font-size: 11px; }
+.feed-toolbar label { display: flex; align-items: center; gap: 7px; }
+.feed-toolbar select {
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--card);
+  color: var(--ink);
+}
 .card {
   position: relative;
   display: block;
@@ -210,6 +229,10 @@ main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 70px; }
   .topbar { gap: 7px; min-height: 56px; padding: 0 13px; }
   .brand { font-size: 21px; }
   .nav { padding: 7px 8px; font-size: 12px; }
+  .last-updated { max-width: 80px; overflow: hidden; font-size: 9px; text-overflow: ellipsis; }
+  nav { gap: 0; margin-left: 4px; }
+  .owner-login { padding: 6px 7px; font-size: 9px; }
+  .icon-button { padding-right: 5px; padding-left: 5px; }
   .forget-device { max-width: 57px; padding-left: 0; font-size: 9px; line-height: 1.15; }
   main { padding: 12px 10px 50px; }
   .card { min-height: 133px; }
