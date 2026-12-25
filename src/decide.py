@@ -1,5 +1,7 @@
 import json
+import logging
 import os
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Literal
@@ -14,8 +16,10 @@ API_URL = "https://openrouter.ai/api/v1/chat/completions"
 MAX_SUMMARY_CHARS = 1500
 MAX_BATCH_WORKERS = 2
 INVALID_BATCH_ATTEMPTS = 2
+MAX_LOG_INDICES = 12
 PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompt.md"
 MAX_PROMPT_CHARS = 8000
+logger = logging.getLogger(__name__)
 
 
 def read_prompt(path: Path = PROMPT_PATH) -> str:
@@ -54,6 +58,19 @@ class BatchDecisions(BaseModel):
 
 class InvalidDecisionIndices(ValueError):
     """The model omitted, repeated, or invented an article index."""
+
+
+def _index_diagnostics(indices: list[int], count: int) -> str:
+    expected = set(range(count))
+    counts = Counter(indices)
+    missing = sorted(expected - counts.keys())
+    repeated = sorted(index for index, occurrences in counts.items() if occurrences > 1)
+    unexpected = sorted(counts.keys() - expected)
+    return (
+        f"expected_count={count} returned_count={len(indices)} "
+        f"missing={missing} repeated={repeated[:MAX_LOG_INDICES]} "
+        f"unexpected={unexpected[:MAX_LOG_INDICES]}"
+    )
 
 
 def _decide_batch(
@@ -121,9 +138,7 @@ def _decide_batch(
     result = BatchDecisions.model_validate_json(content)
     indices = [decision.index for decision in result.decisions]
     if sorted(indices) != list(range(len(batch))):
-        raise InvalidDecisionIndices(
-            f"Model returned indices {indices}; expected each index from 0 to {len(batch) - 1} exactly once"
-        )
+        raise InvalidDecisionIndices(_index_diagnostics(indices, len(batch)))
 
     items: list[DigestItem] = []
     for decision in sorted(result.decisions, key=lambda item: item.index):
@@ -165,25 +180,42 @@ def decide_candidates(
         raise ValueError("Set OPENROUTER_MODEL and OPENROUTER_API_KEY")
 
     batches = [
-        candidates[start : start + batch_size]
+        (start, candidates[start : start + batch_size])
         for start in range(0, len(candidates), batch_size)
     ]
 
-    def classify(batch: list[ArticleCandidate]) -> list[DigestItem]:
+    def classify(spec: tuple[int, list[ArticleCandidate]]) -> list[DigestItem]:
+        start, batch = spec
         for attempt in range(INVALID_BATCH_ATTEMPTS):
             try:
                 return _decide_batch(batch, model_id, api_key, taste_context, system_prompt)
             except InvalidDecisionIndices as exc:
-                print(
-                    f"Invalid decision indices for a batch of {len(batch)} "
-                    f"(attempt {attempt + 1}/{INVALID_BATCH_ATTEMPTS}): {exc}",
-                    flush=True,
+                logger.warning(
+                    "Invalid model decisions: input_range=%d:%d model=%s attempt=%d/%d %s",
+                    start, start + len(batch), model_id,
+                    attempt + 1, INVALID_BATCH_ATTEMPTS, exc,
                 )
                 if attempt + 1 == INVALID_BATCH_ATTEMPTS:
                     if len(batch) == 1:
                         raise
                     midpoint = len(batch) // 2
-                    return classify(batch[:midpoint]) + classify(batch[midpoint:])
+                    logger.warning(
+                        "Splitting invalid decision batch: input_range=%d:%d split_at=%d",
+                        start, start + len(batch), start + midpoint,
+                    )
+                    return classify((start, batch[:midpoint])) + classify(
+                        (start + midpoint, batch[midpoint:])
+                    )
+            except Exception as exc:
+                status = (
+                    getattr(exc.response, "status_code", None)
+                    if isinstance(exc, requests.HTTPError) else None
+                )
+                logger.error(
+                    "Model batch failed: input_range=%d:%d model=%s error_type=%s http_status=%s",
+                    start, start + len(batch), model_id, type(exc).__name__, status,
+                )
+                raise
         raise AssertionError("Unreachable decision retry state")
 
     with ThreadPoolExecutor(max_workers=MAX_BATCH_WORKERS) as executor:
