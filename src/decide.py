@@ -13,6 +13,7 @@ from taste import TasteContext
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
 MAX_SUMMARY_CHARS = 1500
 MAX_BATCH_WORKERS = 2
+INVALID_BATCH_ATTEMPTS = 2
 PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompt.md"
 MAX_PROMPT_CHARS = 8000
 
@@ -49,6 +50,10 @@ class BatchDecisions(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     decisions: list[Decision]
+
+
+class InvalidDecisionIndices(ValueError):
+    """The model omitted, repeated, or invented an article index."""
 
 
 def _decide_batch(
@@ -116,7 +121,9 @@ def _decide_batch(
     result = BatchDecisions.model_validate_json(content)
     indices = [decision.index for decision in result.decisions]
     if sorted(indices) != list(range(len(batch))):
-        raise ValueError("Model must return each batch index exactly once")
+        raise InvalidDecisionIndices(
+            f"Model returned indices {indices}; expected each index from 0 to {len(batch) - 1} exactly once"
+        )
 
     items: list[DigestItem] = []
     for decision in sorted(result.decisions, key=lambda item: item.index):
@@ -144,7 +151,7 @@ def decide_candidates(
     taste_context: TasteContext | None = None,
     system_prompt: str | None = None,
 ) -> list[DigestItem]:
-    """Classify candidates; raise on a failed batch so the run can be retried."""
+    """Classify candidates, retrying invalid model indices in smaller batches."""
     if not 1 <= batch_size <= 8:
         raise ValueError("batch_size must be between 1 and 8")
     if not candidates:
@@ -163,7 +170,21 @@ def decide_candidates(
     ]
 
     def classify(batch: list[ArticleCandidate]) -> list[DigestItem]:
-        return _decide_batch(batch, model_id, api_key, taste_context, system_prompt)
+        for attempt in range(INVALID_BATCH_ATTEMPTS):
+            try:
+                return _decide_batch(batch, model_id, api_key, taste_context, system_prompt)
+            except InvalidDecisionIndices as exc:
+                print(
+                    f"Invalid decision indices for a batch of {len(batch)} "
+                    f"(attempt {attempt + 1}/{INVALID_BATCH_ATTEMPTS}): {exc}",
+                    flush=True,
+                )
+                if attempt + 1 == INVALID_BATCH_ATTEMPTS:
+                    if len(batch) == 1:
+                        raise
+                    midpoint = len(batch) // 2
+                    return classify(batch[:midpoint]) + classify(batch[midpoint:])
+        raise AssertionError("Unreachable decision retry state")
 
     with ThreadPoolExecutor(max_workers=MAX_BATCH_WORKERS) as executor:
         results = executor.map(classify, batches)
