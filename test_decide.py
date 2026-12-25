@@ -29,7 +29,7 @@ class DecisionRetryTests(unittest.TestCase):
     def test_index_diagnostics_identify_missing_repeated_and_unexpected(self):
         response = Mock()
         response.json.return_value = {
-            "choices": [{"message": {"content": json.dumps({"decisions": [
+            "choices": [{"finish_reason": "length", "message": {"content": json.dumps({"decisions": [
                 {"index": 0, "status": "keep", "why_it_matters": "Relevant", "skip_reason": None},
                 {"index": 0, "status": "skip", "why_it_matters": None, "skip_reason": "Repeated"},
                 {"index": 5, "status": "skip", "why_it_matters": None, "skip_reason": "Wrong index"},
@@ -38,7 +38,7 @@ class DecisionRetryTests(unittest.TestCase):
         with patch("decide.requests.post", return_value=response):
             with self.assertRaisesRegex(
                 InvalidDecisionIndices,
-                r"expected_count=3 returned_count=3 missing=\[1, 2\] repeated=\[0\] unexpected=\[5\]",
+                r"expected_count=3 returned_count=3 missing=\[1, 2\] repeated=\[0\] unexpected=\[5\] finish_reason=length",
             ):
                 _decide_batch([candidate(0), candidate(1), candidate(2)], "model", "key")
 

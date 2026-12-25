@@ -2,8 +2,10 @@
 
 import argparse
 import json
+import logging
 import os
 import sqlite3
+import time
 from datetime import date
 from pathlib import Path
 
@@ -22,6 +24,7 @@ from taste import FEEDBACK_DB_PATH, MAX_FEEDBACK_EXAMPLES, MAX_TASTE_CHARS, Tast
 
 SCHEMA = PROJECT_ROOT / "db" / "schema.sql"
 LOCK_ID = 53494654
+logger = logging.getLogger(__name__)
 
 
 def connect() -> psycopg.Connection:
@@ -77,6 +80,8 @@ def load_sources_from_db(conn: psycopg.Connection) -> list[str]:
 
 def run(day: date | None = None) -> Digest:
     day = day or date.today()
+    started = time.monotonic()
+    logger.info("Digest run started: day=%s", day)
     with connect() as conn:
         locked = conn.execute("SELECT pg_try_advisory_lock(%s)", (LOCK_ID,)).fetchone()[0]
         if not locked:
@@ -87,6 +92,7 @@ def run(day: date | None = None) -> Digest:
                 digest = Digest.model_validate(row[0])
                 save_seen(conn, [ArticleCandidate(title=i.title, link=i.link) for i in digest.items])
                 conn.commit()
+                logger.info("Using existing digest: day=%s items=%d", day, len(digest.items))
                 return digest
 
             taste = load_taste(conn)
@@ -102,13 +108,22 @@ def run(day: date | None = None) -> Digest:
             conn.commit()
 
     candidates = collect(feed_urls=feed_urls)
+    logger.info("Collection complete: candidates=%d feeds=%d", len(candidates), len(feed_urls))
     accepted, duplicate_skips = dedup_against(candidates, urls, titles)
+    logger.info("Deduplication complete: remaining=%d skipped=%d", len(accepted), len(duplicate_skips))
     accepted, premium_skips = filter_premium(accepted)
+    logger.info("Paywall check complete: remaining=%d skipped=%d", len(accepted), len(premium_skips))
+    logger.info("Model classification started: candidates=%d", len(accepted))
     decisions = decide_candidates(
         accepted,
         model_id=os.getenv("OPENROUTER_MODEL") or DEFAULT_MODEL,
         taste_context=taste,
         system_prompt=system_prompt,
+    )
+    logger.info(
+        "Model classification complete: kept=%d skipped=%d",
+        sum(item.status == "keep" for item in decisions),
+        sum(item.status == "skip" for item in decisions),
     )
     digest = Digest(items=[*decisions, *duplicate_skips, *premium_skips])
 
@@ -117,11 +132,13 @@ def run(day: date | None = None) -> Digest:
         if not locked:
             row = conn.execute("SELECT payload FROM digests WHERE day = %s", (day,)).fetchone()
             if row:
+                logger.info("Another run saved today's digest first: day=%s", day)
                 return Digest.model_validate(row[0])
             raise RuntimeError("Another digest job is already running")
         try:
             row = conn.execute("SELECT payload FROM digests WHERE day = %s", (day,)).fetchone()
             if row:
+                logger.info("Another run saved today's digest first: day=%s", day)
                 return Digest.model_validate(row[0])
             conn.execute(
                 "INSERT INTO digests (day, payload) VALUES (%s, %s) "
@@ -130,6 +147,10 @@ def run(day: date | None = None) -> Digest:
             )
             save_seen(conn, candidates)
             conn.commit()
+            logger.info(
+                "Digest saved: day=%s items=%d elapsed_seconds=%.1f",
+                day, len(digest.items), time.monotonic() - started,
+            )
             return digest
         finally:
             conn.execute("SELECT pg_advisory_unlock(%s)", (LOCK_ID,))
@@ -197,6 +218,10 @@ def migrate() -> None:
 
 if __name__ == "__main__":
     load_dotenv(PROJECT_ROOT / ".env")
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=("setup", "run", "cleanup", "migrate"))
     args = parser.parse_args()

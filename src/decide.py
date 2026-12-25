@@ -129,7 +129,8 @@ def _decide_batch(
     )
     response.raise_for_status()
     try:
-        content = response.json()["choices"][0]["message"]["content"]
+        choice = response.json()["choices"][0]
+        content = choice["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
         raise ValueError("OpenRouter returned no decision message") from exc
     if not isinstance(content, str):
@@ -138,7 +139,14 @@ def _decide_batch(
     result = BatchDecisions.model_validate_json(content)
     indices = [decision.index for decision in result.decisions]
     if sorted(indices) != list(range(len(batch))):
-        raise InvalidDecisionIndices(_index_diagnostics(indices, len(batch)))
+        finish_reason = choice.get("finish_reason")
+        if not isinstance(finish_reason, str) or finish_reason not in {
+            "stop", "length", "tool_calls", "content_filter", "error"
+        }:
+            finish_reason = "unknown"
+        raise InvalidDecisionIndices(
+            f"{_index_diagnostics(indices, len(batch))} finish_reason={finish_reason}"
+        )
 
     items: list[DigestItem] = []
     for decision in sorted(result.decisions, key=lambda item: item.index):
